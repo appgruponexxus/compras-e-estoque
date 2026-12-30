@@ -1,0 +1,332 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Compras e estoque</title>
+<meta name="claude:search" content="Controle mensal de compras e estoque separado por empresa, Fortes e F5. Monte o orçamento com cotações de fornecedores, priorize o que cabe no valor disponível, marque o que foi comprado e analise gastos e itens mais comprados.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Sora:wght@600;700&display=swap">
+<style>
+/* layout: barra lateral escura com empresa e menu; barra branca de título; conteúdo em cartões (igual à Gestão de Equipamentos) */
+:root{color-scheme:light;--bg:#f5f4ef;--card:#fff;--fg:#1c1b24;--mute:#6b6975;--line:#e3e1da;--head:#efeee8;--acc:#533ab7;--soft:#eeebfc;--on:#fff;--bad:#a8321f;--good:#1d6b45;--side:#1c1a26;--sidefg:#a9a6b6;--sidemute:#6f6c7e;--sidebox:#2a2444;--sideline:#2e2b3a}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,sans-serif}
+.app{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:100vh}
+aside{background:var(--side);color:var(--sidefg);padding:18px 8px;display:flex;flex-direction:column;gap:6px}
+.brand{padding:0 10px 14px;border-bottom:1px solid var(--sideline);margin-bottom:8px}
+.brand h1{color:#fff;font-size:17px;line-height:1.25}.brand small{color:var(--sidemute)}
+#cobox{display:flex;align-items:center;gap:10px;margin:0 10px;padding:8px 12px;background:var(--sidebox);border:0;color:#fff;font-weight:600;text-align:left}
+#swap{background:none;border:0;color:var(--sidefg);font-size:12px;text-align:left;padding:2px 10px;margin-bottom:8px;text-decoration:underline}
+.sec{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--sidemute);padding:10px 10px 2px}
+aside nav{display:flex;flex-direction:column;gap:2px}
+aside nav button{display:flex;align-items:center;gap:11px;background:none;border:0;color:var(--sidefg);text-align:left;padding:9px 10px}
+aside nav button[aria-pressed="true"]{background:var(--acc);color:#fff}
+svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.top{background:var(--card);border-bottom:1px solid var(--line);padding:12px 24px}
+main{padding:20px 24px 48px;display:flex;flex-direction:column;gap:16px;min-width:0}
+h1,h2{font-family:Sora,system-ui,sans-serif;margin:0}h2{font-size:16px}p{margin:0}
+.mute{color:var(--mute)}.bad{color:var(--bad)}.good{color:var(--good)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.between{justify-content:space-between}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;min-width:0;display:flex;flex-direction:column;gap:12px}
+button,input,select,textarea{font:inherit;color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--card);min-width:0}
+button{cursor:pointer;font-weight:500}button:disabled{opacity:.5}
+button.pri{background:var(--acc);border-color:var(--acc);color:var(--on)}
+input,select,textarea{width:100%}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--acc)}
+:focus-visible{outline:2px solid #8b74ee;outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;align-items:end}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:500}
+.big{font:700 24px Sora,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line);vertical-align:middle;white-space:nowrap}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);font-weight:600;background:var(--head)}
+td select{width:auto;max-width:230px}
+tr.out td{color:var(--mute)}
+.bar{height:10px;border-radius:5px;background:var(--acc)}
+.track{height:10px;border-radius:5px;background:var(--head);overflow:hidden}
+#msg{color:var(--bad)}#msg:empty{display:none}
+@media (max-width:640px){.app{grid-template-columns:minmax(0,1fr);align-content:start}aside{padding:12px 8px}.sec{display:none}aside nav{flex-direction:row;flex-wrap:wrap}.top,main{padding-left:16px;padding-right:16px}}
+</style>
+<div class="app">
+<aside>
+  <div class="brand"><h1>Compras e Estoque</h1><small>Grupo Nexxus</small></div>
+  <button type="button" id="cobox"></button>
+  <button type="button" id="swap">Trocar empresa</button>
+  <div class="sec">Compras</div><nav id="nav-a" aria-label="Compras"></nav>
+  <div class="sec">Relatórios</div><nav id="nav-b" aria-label="Relatórios"></nav>
+</aside>
+<div style="min-width:0">
+<header class="top row between"><h2 id="title"></h2><input type="month" id="month" aria-label="Mês" style="width:auto"></header>
+<main>
+  <p id="msg" role="alert"></p>
+
+  <section id="t-orc" style="display:flex;flex-direction:column;gap:16px">
+    <div class="stats">
+      <div class="card"><label>Valor disponível no mês (R$)<input id="budget" inputmode="decimal" placeholder="0,00"></label></div>
+      <div class="card"><p class="mute">Selecionado</p><p class="big" id="sel">R$ 0,00</p></div>
+      <div class="card"><p class="mute">Sobra</p><p class="big" id="left">R$ 0,00</p></div>
+      <div class="card"><p class="mute">Cotado no total</p><p class="big" id="all">R$ 0,00</p></div>
+    </div>
+    <div class="track" aria-hidden="true"><div class="bar" id="use" style="width:0"></div></div>
+    <form class="card" id="f">
+      <h2>Adicionar item ou cotação</h2>
+      <div class="grid">
+        <label>Item<input id="name" list="names" required></label>
+        <label>Quantidade<input id="qty" inputmode="decimal" value="1" required></label>
+        <label>Valor unitário (R$)<input id="price" inputmode="decimal" placeholder="0,00"></label>
+        <label>Fornecedor<input id="sup" list="sups"></label>
+        <label>Prioridade<select id="pri"><option value="1">Alta</option><option value="2" selected>Média</option><option value="3">Baixa</option></select></label>
+        <button class="pri" id="add" disabled>Adicionar</button>
+      </div>
+      <p class="mute">Para comparar fornecedores, adicione o mesmo item de novo com outro fornecedor e preço.</p>
+      <datalist id="names"></datalist><datalist id="sups"></datalist>
+    </form>
+    <div class="card">
+      <div class="row between"><h2>Lista do mês</h2>
+        <div class="row"><button type="button" id="auto">Ajustar ao orçamento</button><button type="button" id="csv" hidden>Baixar planilha (CSV)</button></div></div>
+      <div id="list" class="scroll"></div>
+    </div>
+  </section>
+
+  <section id="t-est" hidden style="display:flex;flex-direction:column;gap:16px">
+    <form class="card" id="imp">
+      <h2>Atualizar estoque com o relatório do sistema</h2>
+      <p class="mute">Cole uma linha por item, com nome, quantidade atual e mínimo. Pode copiar as colunas do Excel ou separar com ponto e vírgula.</p>
+      <textarea id="paste" rows="5" placeholder="Papel A4; 3; 10"></textarea>
+      <div class="row"><button class="pri" id="impb" disabled>Importar</button><span id="impmsg" class="mute"></span></div>
+    </form>
+    <div class="card">
+      <div class="row between"><h2>Estoque</h2><button type="button" id="need">Levar itens em falta para a lista</button></div>
+      <div id="stock" class="scroll"></div>
+    </div>
+  </section>
+
+  <section id="t-ana" hidden style="display:flex;flex-direction:column;gap:16px">
+    <p class="mute">Considera somente os itens marcados como comprados, de todos os meses do ano escolhido acima.</p>
+    <div class="card"><h2>Gasto por mês</h2><div id="a-month" class="scroll"></div></div>
+    <div class="card"><h2>Itens mais comprados</h2><div id="a-item" class="scroll"></div></div>
+    <div class="card"><h2>Gasto por fornecedor</h2><div id="a-sup" class="scroll"></div></div>
+  </section>
+</main>
+</div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL = "https://ndbcwiznfxyfntfwrvzq.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_UkulmPndKVbQB1bKeZV5GQ_pLW5Mv5y";
+const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+
+const db = {
+  collection(table) {
+    return {
+      doc(id) {
+        return {
+          async set(data) {
+            const payload = id ? { ...data, id } : data;
+            const { error } = await supabaseClient.from(table).upsert(payload);
+            if (error) throw error;
+          },
+          async update(patch) {
+            if (!id) throw new Error("ID ausente para atualização.");
+            const { error } = await supabaseClient.from(table).update(patch).eq("id", id);
+            if (error) throw error;
+          },
+          async delete() {
+            if (!id) throw new Error("ID ausente para exclusão.");
+            const { error } = await supabaseClient.from(table).delete().eq("id", id);
+            if (error) throw error;
+          }
+        };
+      },
+      onSnapshot(callback, onError) {
+        let stopped = false;
+        const refresh = async () => {
+          const { data, error } = await supabaseClient.from(table).select("*");
+          if (error) { if (onError) onError(error); return; }
+          if (!stopped) callback({ docs: data.map(row => ({ id: row.id, data: () => {
+            const { id, ...rest } = row; return rest;
+          }})), metadata: { fromCache: false } });
+        };
+        refresh();
+        const channel = supabaseClient.channel("sync-" + table + "-" + Math.random().toString(36).slice(2))
+          .on("postgres_changes", { event: "*", schema: "public", table }, refresh)
+          .subscribe();
+        return () => { stopped = true; supabaseClient.removeChannel(channel); };
+      }
+    };
+  }
+};
+const $=id=>document.getElementById(id);
+const money=v=>v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+const num=s=>{s=String(s).replace(/[^\d,.-]/g,"");if(s.includes(","))s=s.replace(/\./g,"").replace(",",".");else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,"");const n=parseFloat(s);return isFinite(n)&&n>0?n:0};
+const fmt=n=>String(n).replace(".",",");
+const norm=s=>s.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+const el=(t,c,x)=>{const n=document.createElement(t);if(c)n.className=c;if(x!=null)n.textContent=x;return n};
+const btn=(x,fn,c)=>{const b=el("button",c,x);b.type="button";b.onclick=fn;return b};
+const PRI={1:"Alta",2:"Média",3:"Baixa"};
+let items=[],stock=[],budgets={},co="Fortes",tab="orc",asking=null,busy=false;
+try{co=localStorage.getItem("co")||co}catch(e){}
+const d0=new Date();$("month").value=d0.getFullYear()+"-"+String(d0.getMonth()+1).padStart(2,"0");
+
+const month=()=>$("month").value;
+const mine=()=>items.filter(i=>i.co===co&&i.month===month()).sort((a,b)=>a.pri-b.pri||a.name.localeCompare(b.name));
+const quote=i=>i.quotes[i.chosen]||i.quotes[0]||{sup:"",price:0};
+const total=i=>Math.round(i.qty*quote(i).price*100)/100;
+const budget=()=>(budgets[co+"_"+month()]||{}).value||0;
+const fail=e=>{$("msg").textContent=e&&e.code==="quota_exceeded"?"O espaço do app está cheio. Exclua registros antigos.":"Não foi possível salvar. Verifique a conexão ou sua permissão e tente de novo."};
+async function run(fn){if(!db||busy)return;busy=true;$("msg").textContent="";try{await fn()}catch(e){fail(e)}busy=false}
+const save=(i,patch)=>db.collection("itens").doc(i.id).update(patch);
+const findStock=(c,n)=>stock.find(s=>s.co===c&&norm(s.name)===norm(n));
+
+async function addItem(name,qty,pri,q){
+  const old=mine().find(i=>norm(i.name)===norm(name));
+  if(old){
+    if(!q)return;
+    if(old.bought)throw new Error("comprado");
+    const quotes=old.quotes.filter(x=>x.price&&norm(x.sup)!==norm(q.sup)).concat(q);
+    const best=quotes.reduce((b,x,n)=>x.price<quotes[b].price?n:b,0);
+    await save(old,{qty,pri,quotes,chosen:best});
+  }else await db.collection("itens").doc().set({co,month:month(),name,qty,pri,quotes:q?[q]:[],chosen:0,on:true,bought:false});
+}
+
+function table(head,rows){const t=el("table"),h=el("tr");head.forEach(x=>h.append(el("th",null,x)));t.append(h,...rows);return t}
+function tr(cells,cls){const r=el("tr",cls);cells.forEach(c=>{const d=el("td");if(c instanceof Node)d.append(c);else d.textContent=c;r.append(d)});return r}
+function check(on,label,fn,dis){const c=el("input");c.type="checkbox";c.checked=on;c.disabled=!!dis;c.setAttribute("aria-label",label);c.onchange=()=>fn(c.checked);return c}
+function remove(key,fn){
+  if(asking!==key)return btn("Excluir",()=>{asking=key;render()});
+  const w=el("div","row");w.append(btn("Confirmar",()=>{asking=null;run(fn)},"pri"),btn("Não",()=>{asking=null;render()}));return w;
+}
+
+function renderList(){
+  const list=mine();
+  const sel=list.filter(i=>i.on||i.bought).reduce((s,i)=>s+total(i),0),left=budget()-sel;
+  $("sel").textContent=money(sel);$("all").textContent=money(list.reduce((s,i)=>s+total(i),0));
+  $("left").textContent=money(left);$("left").className="big "+(left<-0.005?"bad":"good");
+  $("use").style.width=(budget()?Math.min(100,sel/budget()*100):0)+"%";
+  if(!list.length){$("list").replaceChildren(el("p","mute","Nenhum item de "+co+" neste mês. Adicione acima ou importe o relatório na aba Estoque."));return}
+  $("list").replaceChildren(table(["Entra","Item","Prioridade","Qtd","Fornecedor e valor unitário","Total","Comprado",""],list.map(i=>{
+    const s=el("select");s.setAttribute("aria-label","Cotação de "+i.name);s.disabled=i.bought;
+    if(!i.quotes.length)s.append(new Option("Sem cotação",0));
+    i.quotes.forEach((q,n)=>s.append(new Option((q.sup||"Sem fornecedor")+" · "+money(q.price),n)));
+    s.value=i.chosen;s.onchange=()=>run(()=>save(i,{chosen:+s.value}));
+    return tr([check(i.on||i.bought,"Incluir "+i.name,v=>run(()=>save(i,{on:v})),i.bought),i.name,PRI[i.pri],fmt(i.qty),s,money(total(i)),
+      check(i.bought,"Comprado: "+i.name,v=>run(async()=>{
+        await save(i,{bought:v,on:true});
+        const st=findStock(i.co,i.name);
+        if(st)await db.collection("estoque").doc(st.id).update({qty:Math.max(0,st.qty+(v?i.qty:-i.qty))});
+      }),!quote(i).price),
+      remove(i.id,()=>db.collection("itens").doc(i.id).delete())],i.on||i.bought?"":"out");
+  })));
+}
+
+function renderStock(){
+  const l=stock.filter(s=>s.co===co).sort((a,b)=>(b.qty<b.min)-(a.qty<a.min)||a.name.localeCompare(b.name));
+  if(!l.length){$("stock").replaceChildren(el("p","mute","Estoque de "+co+" vazio. Cole o relatório acima para começar."));return}
+  $("stock").replaceChildren(table(["Item","Atual","Mínimo","Situação",""],l.map(s=>{
+    const field=(k)=>{const n=el("input");n.value=fmt(s[k]);n.inputMode="decimal";n.style.width="80px";n.setAttribute("aria-label",k+" "+s.name);n.onchange=()=>run(()=>db.collection("estoque").doc(s.id).update({[k]:num(n.value)}));return n};
+    const low=s.qty<s.min;
+    return tr([s.name,field("qty"),field("min"),el("strong",low?"bad":"good",low?"Comprar "+fmt(+(s.min-s.qty).toFixed(2)):"Ok"),remove(s.id,()=>db.collection("estoque").doc(s.id).delete())]);
+  })));
+}
+
+function group(list,key){const m=new Map();for(const i of list){const k=norm(key(i));const g=m.get(k)||{label:key(i),sum:0,qty:0,n:0,last:null};g.sum+=total(i);g.qty+=i.qty;g.n++;if(!g.last||i.month>g.last.month)g.last=i;m.set(k,g)}return [...m.values()].sort((a,b)=>b.sum-a.sum)}
+function bars(id,head,groups,extra){
+  if(!groups.length){$(id).replaceChildren(el("p","mute","Ainda não há compras marcadas."));return}
+  const max=Math.max(...groups.map(g=>g.sum),1);
+  $(id).replaceChildren(table([head,"Gasto","",...extra.map(e=>e[0])],groups.map(g=>{const b=el("div","bar");b.style.width=Math.max(2,g.sum/max*160)+"px";return tr([g.label,money(g.sum),b,...extra.map(e=>e[1](g))])})));
+}
+function renderAna(){
+  const y=month().slice(0,4),l=items.filter(i=>i.co===co&&i.bought&&i.month.startsWith(y));
+  bars("a-month","Mês",group(l,i=>i.month.split("-").reverse().join("/")).sort((a,b)=>a.label.localeCompare(b.label)),[["Itens",g=>g.n]]);
+  bars("a-item","Item",group(l,i=>i.name).sort((a,b)=>b.n-a.n||b.sum-a.sum),[["Vezes",g=>g.n],["Quantidade",g=>fmt(+g.qty.toFixed(2))],["Último valor unit.",g=>money(quote(g.last).price)]]);
+  bars("a-sup","Fornecedor",group(l,i=>quote(i).sup||"Sem fornecedor"),[["Compras",g=>g.n]]);
+}
+
+const icon=p=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+p+'</svg>';
+const ICONS={co:'<path d="M5 21V4h9v17M14 9h5v12M3 21h18M8 8h3M8 12h3M8 16h3"/>',orc:'<path d="M3 4h2l2.5 11h10l2-8H6M9 20h.01M17 20h.01"/>',est:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/>',ana:'<path d="M4 20V4M4 20h16M8 16v-5M12 16V8M16 16v-7"/>'};
+const swap=()=>{co=co==="F5"?"Fortes":"F5";asking=null;try{localStorage.setItem("co",co)}catch(e){}render()};
+$("cobox").onclick=$("swap").onclick=swap;
+function render(){
+  $("cobox").innerHTML=icon(ICONS.co);$("cobox").append(co);$("cobox").setAttribute("aria-label","Empresa "+co+". Trocar empresa");
+  const item=([k,n])=>{const b=btn("",()=>{tab=k;render()});b.innerHTML=icon(ICONS[k]);b.append(n);b.setAttribute("aria-pressed",tab===k);return b};
+  $("nav-a").replaceChildren(...[["orc","Orçamento do mês"],["est","Estoque"]].map(item));
+  $("nav-b").replaceChildren(item(["ana","Análises"]));
+  $("title").textContent={orc:"Orçamento do mês",est:"Estoque",ana:"Análises"}[tab];
+  for(const k of ["orc","est","ana"]){const s=$("t-"+k);s.hidden=tab!==k;s.style.display=tab===k?"flex":"none"}
+  if(document.activeElement!==$("budget"))$("budget").value=budget()?budget().toFixed(2).replace(".",","):"";
+  const opts=(id,a)=>$(id).replaceChildren(...[...new Set(a.filter(Boolean))].map(v=>new Option(v)));
+  opts("names",[...items,...stock].filter(i=>i.co===co).map(i=>i.name));
+  opts("sups",items.flatMap(i=>i.quotes.map(q=>q.sup)));
+  renderList();renderStock();renderAna();
+}
+
+$("month").onchange=()=>{if(!month())$("month").value=d0.toISOString().slice(0,7);asking=null;render()};
+$("budget").onchange=()=>run(()=>db.collection("orcamentos").doc(co+"_"+month()).set({value:num($("budget").value)}));
+$("f").onsubmit=e=>{e.preventDefault();run(async()=>{
+  const name=$("name").value.trim(),qty=num($("qty").value),price=num($("price").value);
+  if(!name||!qty){$("msg").textContent="Informe o item e uma quantidade maior que zero.";return}
+  try{await addItem(name,qty,+$("pri").value,price?{sup:$("sup").value.trim(),price}:null)}
+  catch(err){if(err.message==="comprado"){$("msg").textContent="Esse item já foi comprado neste mês. Desmarque Comprado para alterar.";return}throw err}
+  $("f").reset();$("name").focus();
+})};
+$("auto").onclick=()=>run(async()=>{
+  let left=budget();
+  if(!left){$("msg").textContent="Preencha primeiro o valor disponível no mês.";return}
+  const list=mine();list.filter(i=>i.bought).forEach(i=>left-=total(i));
+  for(const i of list.filter(i=>!i.bought)){const t=total(i),on=t>0&&t<=left+0.005;if(on)left-=t;if(on!==i.on)await save(i,{on})}
+});
+$("imp").onsubmit=e=>{e.preventDefault();run(async()=>{
+  let ok=0,skip=0;
+  for(const line of $("paste").value.split("\n").filter(l=>l.trim())){
+    const [name,q,m]=line.split(/\t|;/).map(x=>x.trim());
+    if(!name||!/\d/.test(q||"")){skip++;continue}
+    const old=findStock(co,name),data={co,name,qty:num(q),min:/\d/.test(m||"")?num(m):(old?old.min:0)};
+    await (old?db.collection("estoque").doc(old.id):db.collection("estoque").doc()).set(data);ok++;
+  }
+  $("impmsg").textContent=ok+" itens atualizados"+(skip?", "+skip+" linhas sem quantidade ignoradas":"")+".";
+  if(ok&&!skip)$("paste").value="";
+})};
+$("need").onclick=()=>run(async()=>{
+  const low=stock.filter(s=>s.co===co&&s.qty<s.min&&!mine().some(i=>norm(i.name)===norm(s.name)));
+  if(!low.length){$("msg").textContent="Não há itens em falta fora da lista deste mês.";return}
+  for(const s of low)await addItem(s.name,+(s.min-s.qty).toFixed(2),2,null);
+  tab="orc";render();
+});
+$("csv").onclick=async()=>{
+  const c=v=>'"'+String(v).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';
+  const rows=[["Item","Prioridade","Quantidade","Fornecedor","Valor unitário","Total","No orçamento","Comprado"],...mine().map(i=>[i.name,PRI[i.pri],fmt(i.qty),quote(i).sup,fmt(quote(i).price),fmt(total(i)),i.on?"Sim":"Não",i.bought?"Sim":"Não"])];
+  try{
+    const blob=new Blob(["\\ufeff"+rows.map(r=>r.map(c).join(";")).join("\\r\\n")],{type:"text/csv;charset=utf-8"});
+    const url=URL.createObjectURL(blob),a=document.createElement("a");
+    a.href=url;a.download="compras "+co+" "+month()+".csv";a.click();URL.revokeObjectURL(url);
+  }catch(e){}
+};
+render();
+(async()=>{
+  if (!window.supabase || !window.supabase.createClient) {
+    $("msg").textContent="Não foi possível carregar a biblioteca do Supabase. Verifique sua conexão.";
+    return;
+  }
+  const ready = new Set();
+  const sub = (name, set) => db.collection(name).onSnapshot(snapshot => {
+    set(snapshot.docs.map(d => ({ id: d.id, ...d.data() })));
+    ready.add(name);
+    if (ready.size === 3) {
+      $("add").disabled = false;
+      $("impb").disabled = false;
+      $("msg").textContent = "";
+    }
+    render();
+  }, error => {
+    console.error(error);
+    $("msg").textContent="Não foi possível carregar os dados. Confira a configuração do Supabase.";
+  });
+  sub("itens", a => items = a);
+  sub("estoque", a => stock = a);
+  sub("orcamentos", a => budgets = Object.fromEntries(a.map(x => [x.id, x])));
+  setTimeout(() => {
+    if (ready.size !== 3) $("msg").textContent="Os dados ainda não carregaram. Confira se executou o SQL de configuração no Supabase.";
+  }, 10000);
+})();
+</script>
+
+</body></html>
